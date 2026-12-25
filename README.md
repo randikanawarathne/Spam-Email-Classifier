@@ -1,124 +1,47 @@
-# Spam Email Classifier - Project Specification
+# Spam Message Classifier
 
-## 1. Project Overview
+Classifies English text messages as spam or legitimate ("ham") using TF-IDF and Naive Bayes. It is trained on the [SMS Spam Collection](https://archive.ics.uci.edu/dataset/228/sms+spam+collection), a public set of 5,574 real messages, and includes a small desktop app.
 
-- **Project Name**: Spam Email Classifier
-- **Type**: Machine Learning / NLP Application
-- **Core Functionality**: A machine learning model that classifies emails as spam or ham (not spam) using text classification techniques
-- **Target Users**: Anyone who wants to filter spam emails or learn about ML text classification
+## Results
 
-## 2. Technical Stack
+Measured on 1,020 held-out messages that the model never saw in training:
 
-- **Language**: Python 3.9+
-- **ML Framework**: scikit-learn
-- **Key Libraries**:
-  - pandas (data handling)
-  - numpy (numerical operations)
-  - scikit-learn (ML models, feature extraction)
-  - nltk (text preprocessing)
-  - joblib (model serialization)
+| Metric (spam) | Score |
+|---|---|
+| Precision | 0.981 |
+| Recall | 0.883 |
+| F1 | 0.930 |
 
-## 3. Features & Functionality
+The model caught 106 of 120 spam messages and wrongly flagged 2 of 900 legitimate ones. Overall accuracy is 98.4%, but always answering "ham" would already score 88.2%, so precision and recall say more.
 
-### Core Features
-1. **Data Loading**: Load and parse email datasets (CSV format with label and text)
-2. **Text Preprocessing**: Clean and normalize email text (lowercase, remove special chars, tokenization)
-3. **Feature Extraction**: Convert text to numerical features using TF-IDF vectorization
-4. **Model Training**: Train a Naive Bayes classifier on labeled email data
-5. **Model Evaluation**: Evaluate model performance using accuracy, precision, recall, F1-score
-6. **Spam Prediction**: Predict whether new emails are spam or ham
-7. **Model Persistence**: Save trained model and vectorizer for later use
+Five-fold cross-validation on the training set gives a spam F1 of 0.935, with a standard deviation of 0.015.
 
-### Project Structure
-```
-spam-email-classifier/
-├── data/
-│   └── spam_dataset.csv        # Sample dataset
-├── models/
-│   └── spam_classifier.pkl     # Saved model
-├── src/
-│   ├── __init__.py
-│   ├── preprocess.py            # Text preprocessing
-│   ├── train.py                 # Model training script
-│   ├── predict.py               # Prediction script
-│   └── evaluate.py              # Evaluation script
-├── main.py                      # Main CLI interface
-├── requirements.txt
-└── SPEC.md
+## How it works
+
+1. **Clean:** lowercases the text and replaces links, email addresses, currency signs and numbers with tokens. In cross-validation, these tokens helped the model catch more spam.
+2. **Remove duplicates:** drops messages that are identical after cleaning, which leaves 5,099. Otherwise, copies of one spam template could appear in both the training and test sets.
+3. **Split:** keeps 20% for testing, with the same share of spam in both sets.
+4. **Train:** fits TF-IDF on single words and word pairs, then Multinomial Naive Bayes. The settings were chosen with cross-validation on the training set only.
+
+## Run it
+
+```bash
+pip install -r requirements.txt
+python main.py                            # desktop app
+python -m src.predict "Win a prize now"   # classify one message
+python -m src.evaluate                    # reproduce the results
+python -m src.train                       # retrain
+python tests/test_classifier.py           # tests
 ```
 
-## 4. Dataset Format
+The desktop app uses Tkinter, which some Linux systems install separately. scikit-learn is pinned so that the saved model loads.
 
-The dataset should be a CSV with columns:
-- `text`: The email content
-- `label`: "spam" or "ham"
+## Limits
 
-## 5. Functionality Specification
+- It is trained on short English text messages collected before 2012, many from the UK and Singapore. Newer scams, email and other languages may give worse results.
+- Ordinary messages about payments can be flagged. For example, "Your invoice for December is attached. Total due: $120." is classified as spam.
+- It misses about 1 in 8 spam messages.
 
-### Text Preprocessing
-- Convert to lowercase
-- Remove special characters and punctuation
-- Remove numbers (optional)
-- Remove extra whitespace
-- Tokenize text
+## License and data
 
-### Model Training
-- Split data: 80% training, 20% testing
-- Use TF-IDF vectorization with:
-  - Max features: 5000
-  - N-grams: (1, 2) unigrams and bigrams
-- Train Naive Bayes classifier (MultinomialNB)
-- Support vector machine classifier (SVM) as alternative
-
-### Prediction
-- Accept raw email text
-- Preprocess the text
-- Transform using fitted vectorizer
-- Predict using trained model
-- Output: "SPAM" or "HAM" with confidence score
-
-## 6. User Interface
-
-### GUI Interface (main.py)
-- **Framework**: Tkinter (built into Python)
-- **Window Size**: 700x600 pixels
-- **Components**:
-  - Text input area (scrolled text widget)
-  - "Classify Email" button to run prediction
-  - "Train Model" button to train/re-train model
-  - "Clear" button to reset input
-  - "Load Sample" button to load test samples
-  - Result display showing SPAM/HAM with confidence
-  - Model status indicator
-
-### GUI Layout
-```
-+------------------------------------------+
-|         Spam Email Classifier            |
-|  Model: Loaded [Train Model]             |
-+------------------------------------------+
-| Email Text                               |
-| +--------------------------------------+ |
-| | (Text input area)                    | |
-| |                                      | |
-| +--------------------------------------+ |
-|                                          |
-| [Classify Email] [Clear]    [Load Sample]|
-+------------------------------------------+
-| Classification Result                     |
-| Result: SPAM                             |
-| Confidence: 95.2%                        |
-+------------------------------------------+
-| About                                    |
-| (Description text)                       |
-+------------------------------------------+
-```
-
-## 7. Acceptance Criteria
-
-1. Model trains successfully on spam/ham dataset
-2. Model achieves >85% accuracy on test set
-3. Predictions work for new email text
-4. Model can be saved and loaded from disk
-5. GUI interface launches and is functional
-6. Code is clean, documented, and runnable
+The code is under the MIT license. The dataset has its own terms: see [data/README.md](data/README.md).

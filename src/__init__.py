@@ -1,1 +1,1 @@
-# Spam Email Classifier Package
+"""Spam message classifier."""
