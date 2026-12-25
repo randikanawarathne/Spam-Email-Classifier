@@ -1,71 +1,20 @@
-"""Prediction module for spam email classification."""
+"""Classify a single message."""
 
-import joblib
+import sys
 from typing import Tuple
 
-from .preprocess import preprocess_email
+from .preprocess import preprocess
+from .train import load_model
 
 
-def predict_email(model, text: str) -> Tuple[str, float]:
-    """Predict if an email is spam or ham.
-
-    Args:
-        model: Trained model pipeline
-        text: Raw email text
-
-    Returns:
-        Tuple of (prediction, confidence)
-    """
-    processed_text = preprocess_email(text)
-
-    # Get prediction
-    prediction = model.predict([processed_text])[0]
-
-    # Get confidence scores
-    if hasattr(model, 'predict_proba'):
-        probabilities = model.predict_proba([processed_text])[0]
-        confidence = max(probabilities)
-    else:
-        # For models without predict_proba (like LinearSVC)
-        confidence = 1.0 if prediction == 'spam' else 1.0
-
-    return prediction, confidence
-
-
-def predict_batch(model, texts: list) -> list:
-    """Predict multiple emails.
-
-    Args:
-        model: Trained model pipeline
-        texts: List of raw email texts
-
-    Returns:
-        List of (prediction, confidence) tuples
-    """
-    processed_texts = [preprocess_email(text) for text in texts]
-    predictions = model.predict(processed_texts)
-
-    results = []
-    for pred in predictions:
-        results.append((pred, 1.0))
-
-    return results
-
-
-def main(model_path: str, text: str) -> None:
-    """Make a prediction using a saved model.
-
-    Args:
-        model_path: Path to the saved model
-        text: Email text to classify
-    """
-    model = joblib.load(model_path)
-    prediction, confidence = predict_email(model, text)
-
-    print(f"\nEmail preview: {text[:80]}...")
-    print(f"Prediction: {prediction.upper()}")
-    print(f"Confidence: {confidence:.2%}")
+def predict_message(model, text: str) -> Tuple[str, float]:
+    """Return the predicted label and the model's probability for it."""
+    processed = [preprocess(text)]
+    return model.predict(processed)[0], float(model.predict_proba(processed)[0].max())
 
 
 if __name__ == "__main__":
-    print("Prediction module - use main.py to make predictions")
+    if len(sys.argv) != 2:
+        sys.exit('Usage: python -m src.predict "message text"')
+    label, probability = predict_message(load_model(), sys.argv[1])
+    print(f"{label.upper()} ({probability:.1%})")

@@ -1,84 +1,47 @@
-"""Evaluation module for spam email classification."""
+"""Evaluate the saved model on the held-out test set."""
 
-import pandas as pd
 from sklearn.metrics import (
     accuracy_score,
-    precision_score,
-    recall_score,
-    f1_score,
+    classification_report,
     confusion_matrix,
-    classification_report
+    f1_score,
+    make_scorer,
+    precision_recall_fscore_support,
 )
-import joblib
+from sklearn.model_selection import StratifiedKFold, cross_val_score
 
-from .preprocess import preprocess_email
-from .train import load_dataset
+from .train import build_pipeline, load_dataset, load_model, split
 
 
-def evaluate_on_test_set(model_path: str, data_path: str) -> dict:
-    """Evaluate model on a test set.
-
-    Args:
-        model_path: Path to the saved model
-        data_path: Path to the dataset CSV
-
-    Returns:
-        Dictionary of evaluation metrics
-    """
-    # Load model and data
-    model = joblib.load(model_path)
-    df = load_dataset(data_path)
-
-    # Preprocess and predict
-    df['processed_text'] = df['text'].apply(preprocess_email)
-    y_true = df['label']
-    y_pred = model.predict(df['processed_text'])
-
-    # Calculate metrics
-    metrics = {
-        'accuracy': accuracy_score(y_true, y_pred),
-        'precision_spam': precision_score(y_true, y_pred, pos_label='spam'),
-        'recall_spam': recall_score(y_true, y_pred, pos_label='spam'),
-        'f1_spam': f1_score(y_true, y_pred, pos_label='spam'),
+def evaluate(model) -> dict:
+    """Score the model on messages it was not trained on."""
+    _, X_test, _, y_test = split(load_dataset())
+    y_pred = model.predict(X_test)
+    precision, recall, f1, _ = precision_recall_fscore_support(y_test, y_pred, pos_label="spam", average="binary")
+    return {
+        "test_size": len(y_test),
+        "accuracy": accuracy_score(y_test, y_pred),
+        "baseline_accuracy": (y_test == "ham").mean(),
+        "precision": precision,
+        "recall": recall,
+        "f1": f1,
+        "confusion": confusion_matrix(y_test, y_pred, labels=["ham", "spam"]),
+        "report": classification_report(y_test, y_pred, digits=3),
     }
 
-    return metrics
 
-
-def print_evaluation_report(model_path: str, data_path: str) -> None:
-    """Print detailed evaluation report.
-
-    Args:
-        model_path: Path to the saved model
-        data_path: Path to the dataset CSV
-    """
-    model = joblib.load(model_path)
-    df = load_dataset(data_path)
-
-    df['processed_text'] = df['text'].apply(preprocess_email)
-    y_true = df['label']
-    y_pred = model.predict(df['processed_text'])
-
-    print("=" * 50)
-    print("SPAM EMAIL CLASSIFIER - EVALUATION REPORT")
-    print("=" * 50)
-
-    print("\nConfusion Matrix:")
-    cm = confusion_matrix(y_true, y_pred, labels=['ham', 'spam'])
-    print(f"              Predicted")
-    print(f"              ham    spam")
-    print(f"Actual ham    {cm[0][0]:4d}    {cm[0][1]:4d}")
-    print(f"Actual spam   {cm[1][0]:4d}    {cm[1][1]:4d}")
-
-    print("\nClassification Report:")
-    print(classification_report(y_true, y_pred))
-
-    print("\nOverall Metrics:")
-    print(f"Accuracy:  {accuracy_score(y_true, y_pred):.4f}")
-    print(f"Precision (spam): {precision_score(y_true, y_pred, pos_label='spam'):.4f}")
-    print(f"Recall (spam):    {recall_score(y_true, y_pred, pos_label='spam'):.4f}")
-    print(f"F1 Score (spam):   {f1_score(y_true, y_pred, pos_label='spam'):.4f}")
+def cross_validate_f1():
+    """Five-fold spam F1 on the training set, to show how much the score varies."""
+    X_train, _, y_train, _ = split(load_dataset())
+    folds = StratifiedKFold(5, shuffle=True, random_state=0)
+    return cross_val_score(build_pipeline(), X_train, y_train, cv=folds, scoring=make_scorer(f1_score, pos_label="spam"))
 
 
 if __name__ == "__main__":
-    print("Evaluation module - use main.py to evaluate model")
+    result = evaluate(load_model())
+    print(f"Test messages: {result['test_size']}\n\n{result['report']}")
+    print(f"Accuracy: {result['accuracy']:.3f} (always answering ham: {result['baseline_accuracy']:.3f})")
+    (ham_ok, false_alarm), (missed, caught) = result["confusion"]
+    print(f"Spam caught: {caught}, missed: {missed}. Ham kept: {ham_ok}, wrongly flagged: {false_alarm}")
+    scores = cross_validate_f1()
+    print(f"Cross-validated spam F1: {scores.mean():.3f} (standard deviation {scores.std():.3f})")

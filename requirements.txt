@@ -1,5 +1,4 @@
-pandas>=1.5.0
-numpy>=1.23.0
-scikit-learn>=1.2.0
-nltk>=3.8.0
+# scikit-learn is pinned because models/spam_classifier.pkl only loads reliably with the version that saved it
+scikit-learn==1.10.0
+pandas>=2.0.0
 joblib>=1.2.0

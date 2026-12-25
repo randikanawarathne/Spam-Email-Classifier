@@ -1,31 +1,23 @@
-"""Spam Email Classifier - GUI Interface using Tkinter."""
+"""Desktop interface for the spam classifier, built with Tkinter."""
 
 import os
 import sys
 import tkinter as tk
 from tkinter import ttk, scrolledtext, messagebox
-import joblib
 
 # Add src to path for direct execution
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from src.train import train_model, load_model
-from src.predict import predict_email
-from src.preprocess import preprocess_email
-
-
-# Default paths
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_PATH = os.path.join(BASE_DIR, "data", "spam_dataset.csv")
-MODEL_PATH = os.path.join(BASE_DIR, "models", "spam_classifier.pkl")
+from src.train import DATA_PATH, MODEL_PATH, load_model, train_model
+from src.predict import predict_message
 
 
 class SpamClassifierGUI:
-    """GUI Application for Spam Email Classification."""
+    """Window for classifying one message at a time."""
 
     def __init__(self, root):
         self.root = root
-        self.root.title("Spam Email Classifier")
+        self.root.title("Spam Message Classifier")
         self.root.geometry("700x600")
         self.root.resizable(True, True)
 
@@ -65,7 +57,7 @@ class SpamClassifierGUI:
         # Header
         header_label = ttk.Label(
             main_frame,
-            text="Spam Email Classifier",
+            text="Spam Message Classifier",
             style="Header.TLabel"
         )
         header_label.pack(pady=(0, 10))
@@ -90,7 +82,7 @@ class SpamClassifierGUI:
         train_btn.pack(side=tk.RIGHT)
 
         # Input frame
-        input_frame = ttk.LabelFrame(main_frame, text="Email Text", padding="10")
+        input_frame = ttk.LabelFrame(main_frame, text="Message", padding="10")
         input_frame.pack(fill=tk.BOTH, expand=True, pady=10)
 
         # Text input
@@ -109,7 +101,7 @@ class SpamClassifierGUI:
         # Classify button
         classify_btn = ttk.Button(
             button_frame,
-            text="Classify Email",
+            text="Classify Message",
             command=self.classify_email
         )
         classify_btn.pack(side=tk.LEFT, padx=5)
@@ -136,7 +128,7 @@ class SpamClassifierGUI:
 
         self.result_label = ttk.Label(
             result_frame,
-            text="Enter an email and click 'Classify Email'",
+            text="Enter a message and click 'Classify Message'",
             style="Result.TLabel"
         )
         self.result_label.pack()
@@ -153,10 +145,9 @@ class SpamClassifierGUI:
         info_frame.pack(fill=tk.X, pady=10)
 
         info_text = (
-            "Spam Email Classifier uses Machine Learning (Naive Bayes) to classify\n"
-            "emails as SPAM or HAM (not spam).\n\n"
-            "Project By- Randika Nawarathne \n"
-        
+            "Naive Bayes model trained on the SMS Spam Collection (English text messages).\n"
+            "It is less reliable on email and other languages.\n\n"
+            "By Randika Nawarathne"
         )
         info_label = ttk.Label(info_frame, text=info_text, font=("Arial", 9))
         info_label.pack()
@@ -181,12 +172,7 @@ class SpamClassifierGUI:
         progress_window.update()
 
         try:
-            train_model(
-                data_path=DATA_PATH,
-                model_path=MODEL_PATH,
-                model_type='nb'
-            )
-            self.model = load_model(MODEL_PATH)
+            self.model = train_model()
             self.model_loaded = True
 
             self.status_label.config(
@@ -201,7 +187,7 @@ class SpamClassifierGUI:
             progress_window.destroy()
 
     def classify_email(self):
-        """Classify the entered email."""
+        """Classify the entered message."""
         if not self.model_loaded:
             messagebox.showwarning(
                 "Model Not Loaded",
@@ -212,11 +198,11 @@ class SpamClassifierGUI:
         text = self.text_input.get("1.0", tk.END).strip()
 
         if not text:
-            messagebox.showwarning("Empty Input", "Please enter an email text.")
+            messagebox.showwarning("Empty Input", "Please enter a message.")
             return
 
         try:
-            prediction, confidence = predict_email(self.model, text)
+            prediction, confidence = predict_message(self.model, text)
 
             # Update result label
             if prediction == "spam":
@@ -231,7 +217,7 @@ class SpamClassifierGUI:
                 )
 
             self.confidence_label.config(
-                text=f"Confidence: {confidence:.1%}"
+                text=f"Model probability: {confidence:.1%}"
             )
 
         except Exception as e:
@@ -240,16 +226,16 @@ class SpamClassifierGUI:
     def clear_text(self):
         """Clear the text input."""
         self.text_input.delete("1.0", tk.END)
-        self.result_label.config(text="Enter an email and click 'Classify Email'", style="Result.TLabel")
+        self.result_label.config(text="Enter a message and click 'Classify Message'", style="Result.TLabel")
         self.confidence_label.config(text="")
 
     def load_sample(self):
-        """Load a sample email for testing."""
+        """Load a sample message."""
         samples = [
-            ("spam", "URGENT! You've won $1,000,000! Click here to claim your prize now! http://spam.com"),
-            ("ham", "Hi, can we schedule a meeting for tomorrow at 3pm to discuss the project?"),
-            ("spam", "FREE MONEY! Make $5000 from home today! No experience needed! Act now!"),
-            ("ham", "Thanks for your help with the quarterly report. I really appreciate it."),
+            ("spam", "URGENT! You have won a £1000 prize. Call 08001234567 now to claim!"),
+            ("ham", "Are we still meeting for lunch tomorrow?"),
+            ("spam", "FREE entry into our weekly competition! Text WIN to 80086 now"),
+            ("ham", "Thanks for your help today, talk to you later"),
         ]
 
         import random
